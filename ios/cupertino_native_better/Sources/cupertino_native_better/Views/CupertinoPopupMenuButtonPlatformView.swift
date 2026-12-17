@@ -1,21 +1,6 @@
 import Flutter
 import UIKit
 
-/// Container that sends every touch inside its bounds to [forwardTarget].
-/// Without a target it behaves like a plain UIView.
-private final class CNMenuAnchorContainerView: UIView {
-  weak var forwardTarget: UIView?
-
-  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-    guard let target = forwardTarget,
-          isUserInteractionEnabled, !isHidden, alpha > 0.01,
-          self.point(inside: point, with: event) else {
-      return super.hitTest(point, with: event)
-    }
-    return target
-  }
-}
-
 class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
   private let channel: FlutterMethodChannel
   private let container: UIView
@@ -57,7 +42,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
 
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     self.channel = FlutterMethodChannel(name: "CupertinoNativePopupMenuButton_\(viewId)", binaryMessenger: messenger)
-    self.container = CNMenuAnchorContainerView(frame: frame)
+    self.container = UIView(frame: frame)
     self.button = UIButton(type: .system)
 
     var title: String? = nil
@@ -145,10 +130,12 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
       button.bottomAnchor.constraint(equalTo: container.bottomAnchor),
     ])
     if let anchorWidth = menuAnchorWidth {
-      // Menu anchors to the button's frame, so keep the button small and
-      // route every touch inside the container to it.
+      // The menu anchors to the button's frame, so the button stays small and
+      // a tap on the rest of the container presents the same menu.
       button.widthAnchor.constraint(equalToConstant: anchorWidth).isActive = true
-      (container as? CNMenuAnchorContainerView)?.forwardTarget = button
+      let tap = UITapGestureRecognizer(target: self, action: #selector(onContainerTapped(_:)))
+      tap.cancelsTouchesInView = false
+      container.addGestureRecognizer(tap)
     } else {
       button.leadingAnchor.constraint(equalTo: container.leadingAnchor).isActive = true
     }
@@ -318,6 +305,11 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  @objc private func onContainerTapped(_ gesture: UITapGestureRecognizer) {
+    guard !button.frame.contains(gesture.location(in: container)) else { return }
+    if #available(iOS 17.4, *) { button.performPrimaryAction() }
   }
 
   func view() -> UIView { container }
