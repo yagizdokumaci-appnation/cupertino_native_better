@@ -91,6 +91,7 @@ class CNPopupMenuButton extends StatefulWidget {
     this.buttonStyle = CNButtonStyle.plain,
     this.preserveTopToBottomOrder = false,
     this.autoHideOnModal = true,
+    this.menuAnchorWidth,
   }) : buttonIcon = null,
        buttonCustomIcon = null,
        buttonCustomIconColor = null,
@@ -117,6 +118,7 @@ class CNPopupMenuButton extends StatefulWidget {
        width = size,
        height = size,
        shrinkWrap = false,
+       menuAnchorWidth = null,
        super() {
     assert(
       buttonIcon != null ||
@@ -175,6 +177,12 @@ class CNPopupMenuButton extends StatefulWidget {
   /// the button. When the menu opens upward, this means item 1 appears at the
   /// bottom. Set to true to always display items 1,2,3,4 from top to bottom.
   final bool preserveTopToBottomOrder;
+
+  /// iOS 26+ text button only. When set, the native button is this wide and
+  /// pinned to the trailing edge, while a touch anywhere in the view still
+  /// opens its menu. The menu anchors to the button, so this places it near
+  /// the trailing edge of a wide view. Null keeps the button full width.
+  final double? menuAnchorWidth;
 
   /// When true (default), destroys the native popup menu's PlatformView while a
   /// modal sheet is presented above this widget's host route. Fixes the
@@ -638,6 +646,8 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       if (widget.buttonIcon?.gradient != null)
         'buttonIconGradientEnabled': widget.buttonIcon!.gradient,
       'preserveTopToBottomOrder': widget.preserveTopToBottomOrder,
+      if (widget.menuAnchorWidth != null)
+        'menuAnchorWidth': widget.menuAnchorWidth,
     };
 
     // Create a comprehensive key that includes all parameters affecting platform view creation
@@ -658,6 +668,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       '${widget.buttonStyle.name}_'
       '${widget.height}_'
       '${widget.width}_'
+      '${widget.menuAnchorWidth}_'
       '${widget.tint?.toARGB32()}_'
       '${widget.buttonCustomIconColor?.toARGB32()}_'
       '$_isDark',

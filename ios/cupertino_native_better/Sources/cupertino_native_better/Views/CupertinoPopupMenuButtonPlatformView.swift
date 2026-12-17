@@ -1,6 +1,21 @@
 import Flutter
 import UIKit
 
+/// Container that sends every touch inside its bounds to [forwardTarget].
+/// Without a target it behaves like a plain UIView.
+private final class CNMenuAnchorContainerView: UIView {
+  weak var forwardTarget: UIView?
+
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    guard let target = forwardTarget,
+          isUserInteractionEnabled, !isHidden, alpha > 0.01,
+          self.point(inside: point, with: event) else {
+      return super.hitTest(point, with: event)
+    }
+    return target
+  }
+}
+
 class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
   private let channel: FlutterMethodChannel
   private let container: UIView
@@ -42,7 +57,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
 
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     self.channel = FlutterMethodChannel(name: "CupertinoNativePopupMenuButton_\(viewId)", binaryMessenger: messenger)
-    self.container = UIView(frame: frame)
+    self.container = CNMenuAnchorContainerView(frame: frame)
     self.button = UIButton(type: .system)
 
     var title: String? = nil
@@ -65,8 +80,10 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
     var buttonIconMode: String? = nil
     var buttonIconPalette: [NSNumber] = []
     var buttonCustomIconBytes: Data? = nil
+    var menuAnchorWidth: CGFloat? = nil
 
     if let dict = args as? [String: Any] {
+      if let w = dict["menuAnchorWidth"] as? NSNumber { menuAnchorWidth = CGFloat(truncating: w) }
       if let t = dict["buttonTitle"] as? String { title = t }
       if let data = dict["buttonCustomIconBytes"] as? FlutterStandardTypedData {
         buttonCustomIconBytes = data.data
@@ -123,11 +140,18 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
     // Add button and pin to container
     container.addSubview(button)
     NSLayoutConstraint.activate([
-      button.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       button.trailingAnchor.constraint(equalTo: container.trailingAnchor),
       button.topAnchor.constraint(equalTo: container.topAnchor),
       button.bottomAnchor.constraint(equalTo: container.bottomAnchor),
     ])
+    if let anchorWidth = menuAnchorWidth {
+      // Menu anchors to the button's frame, so keep the button small and
+      // route every touch inside the container to it.
+      button.widthAnchor.constraint(equalToConstant: anchorWidth).isActive = true
+      (container as? CNMenuAnchorContainerView)?.forwardTarget = button
+    } else {
+      button.leadingAnchor.constraint(equalTo: container.leadingAnchor).isActive = true
+    }
 
     // Store
     self.labels = labels
