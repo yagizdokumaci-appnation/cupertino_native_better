@@ -9,6 +9,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
   private var isRoundButton: Bool = false
   private var isTransitioning: Bool = false
   private var labels: [String] = []
+  private var subtitles: [String] = []
   private var symbols: [String] = []
   private var customIconBytes: [Data?] = []
   private var customIconColors: [Any] = []
@@ -86,6 +87,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
       if let style = dict["style"] as? [String: Any], let n = style["tint"] as? NSNumber { tint = Self.colorFromARGB(n.intValue) }
       if let bs = dict["buttonStyle"] as? String { buttonStyle = bs }
       labels = (dict["labels"] as? [String]) ?? []
+      subtitles = (dict["subtitles"] as? [String]) ?? []
       symbols = (dict["sfSymbols"] as? [String]) ?? []
       if let bytesArray = dict["customIconBytes"] as? [FlutterStandardTypedData?] {
         customIconBytes = bytesArray.map { $0?.data }
@@ -221,6 +223,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
       case "setItems":
         if let args = call.arguments as? [String: Any] {
           self.labels = (args["labels"] as? [String]) ?? []
+          self.subtitles = (args["subtitles"] as? [String]) ?? []
           self.symbols = (args["sfSymbols"] as? [String]) ?? []
           self.dividers = ((args["isDivider"] as? [NSNumber]) ?? []).map { $0.boolValue }
           self.enabled = ((args["enabled"] as? [NSNumber]) ?? []).map { $0.boolValue }
@@ -535,6 +538,9 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
         if destructive { attrs.insert(.destructive) }
         let action = UIAction(title: title, image: image, attributes: attrs) { [weak self] _ in
           self?.channel.invokeMethod("itemSelected", arguments: ["index": i])
+        }
+        if #available(iOS 16.0, *), i < subtitles.count, !subtitles[i].isEmpty {
+          action.subtitle = subtitles[i]
         }
         action.state = isChecked ? .on : .off
         current.append(action)

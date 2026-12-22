@@ -30,6 +30,7 @@ class CNPopupMenuItem extends CNPopupMenuEntry {
     this.enabled = true,
     this.checked = false,
     this.isDestructive = false,
+    this.subtitle,
   });
 
   /// Display label for the item.
@@ -65,6 +66,9 @@ class CNPopupMenuItem extends CNPopupMenuEntry {
   /// `isDestructiveAction: true`. On iOS 13 legacy UIAlertController fallback
   /// the action uses `.destructive` style.
   final bool isDestructive;
+
+  /// Optional secondary line under [label]. Native menu shows it on iOS 16+.
+  final String? subtitle;
 }
 
 /// A visual divider between popup menu items.
@@ -520,6 +524,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
 
     // Flatten entries into parallel arrays for the platform view.
     final labels = <String>[];
+    final subtitles = <String>[];
     final symbols = <String>[];
     final customIconBytesArray = <Uint8List?>[];
     final customIconColors = <int?>[];
@@ -541,6 +546,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       final e = widget.items[i];
       if (e is CNPopupMenuDivider) {
         labels.add('');
+        subtitles.add('');
         symbols.add('');
         customIconBytesArray.add(null);
         customIconColors.add(null);
@@ -558,6 +564,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
         gradients.add(null);
       } else if (e is CNPopupMenuItem) {
         labels.add(e.label);
+        subtitles.add(e.subtitle ?? '');
         symbols.add(e.icon?.name ?? '');
         customIconBytesArray.add(
           menuIconIndex < menuIconBytes.length
@@ -622,6 +629,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       if (widget.isIconButton) 'round': true,
       'buttonStyle': widget.buttonStyle.name,
       'labels': labels,
+      'subtitles': subtitles,
       'sfSymbols': symbols,
       'customIconBytes': customIconBytesArray,
       'customIconColors': customIconColors,
@@ -656,7 +664,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
     final itemsKey = widget.items
         .map((e) {
           if (e is CNPopupMenuItem) {
-            return '${e.label}_${e.icon?.name}_${e.imageAsset?.assetPath}_${e.imageAsset?.imageData?.length ?? 0}_${e.customIcon?.hashCode ?? 0}';
+            return '${e.label}_${e.subtitle}_${e.icon?.name}_${e.imageAsset?.assetPath}_${e.imageAsset?.imageData?.length ?? 0}_${e.customIcon?.hashCode ?? 0}';
           }
           return 'divider';
         })
@@ -786,6 +794,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
     if (ch == null) return;
     // Prepare popup items upfront to avoid using BuildContext after awaits.
     final updLabels = <String>[];
+    final updSubtitles = <String>[];
     final updSymbols = <String>[];
     final updIsDivider = <bool>[];
     final updEnabled = <bool>[];
@@ -802,6 +811,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
     for (final e in widget.items) {
       if (e is CNPopupMenuDivider) {
         updLabels.add('');
+        updSubtitles.add('');
         updSymbols.add('');
         updIsDivider.add(true);
         updEnabled.add(false);
@@ -817,6 +827,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
         updImageAssetFormats.add('');
       } else if (e is CNPopupMenuItem) {
         updLabels.add(e.label);
+        updSubtitles.add(e.subtitle ?? '');
         updSymbols.add(e.icon?.name ?? '');
         updIsDivider.add(false);
         updEnabled.add(e.enabled);
@@ -947,6 +958,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
 
     await ch.invokeMethod('setItems', {
       'labels': updLabels,
+      'subtitles': updSubtitles,
       'sfSymbols': updSymbols,
       'isDivider': updIsDivider,
       'enabled': updEnabled,
@@ -1015,7 +1027,9 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
                         onPressed: () => Navigator.of(ctx).pop(i),
                         isDestructiveAction:
                             (widget.items[i] as CNPopupMenuItem).isDestructive,
-                        child: Text((widget.items[i] as CNPopupMenuItem).label),
+                        child: _fallbackItemLabel(
+                          widget.items[i] as CNPopupMenuItem,
+                        ),
                       )
                     else
                       const SizedBox(height: 8),
@@ -1042,4 +1056,22 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       ),
     );
   }
+}
+
+Widget _fallbackItemLabel(CNPopupMenuItem item) {
+  final subtitle = item.subtitle;
+  if (subtitle == null || subtitle.isEmpty) return Text(item.label);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(item.label),
+      Text(
+        subtitle,
+        style: const TextStyle(
+          fontSize: 13,
+          color: CupertinoColors.secondaryLabel,
+        ),
+      ),
+    ],
+  );
 }
