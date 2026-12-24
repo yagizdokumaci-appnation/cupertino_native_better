@@ -75,8 +75,9 @@ final class CNActionSheetManager: NSObject {
         // A sheet already on screen means the previous caller is still waiting.
         // Take that sheet down first, so its actions can no longer fire, then
         // answer the call it belonged to. The stale delegate stays attached:
-        // clearing it throws below iOS 26 (see the delegate assignment
-        // further down), and its callbacks no longer match `presentedAlert`.
+        // clearing it throws wherever UIKit presents the sheet as an alert
+        // (see the delegate assignment further down), and its callbacks no
+        // longer match `presentedAlert`.
         if let stale = presentedAlert {
             stale.dismiss(animated: false)
             presentedAlert = nil
@@ -128,16 +129,15 @@ final class CNActionSheetManager: NSObject {
         applyAnchor(config.anchorRect, to: alert, in: window, presenter: presenter)
 
         // Catches a dismissal that fires no action handler — tapping outside an
-        // anchored popover, or a swipe-down. Below iOS 26 an iPhone sheet
+        // anchored popover, or a swipe-down. An iPhone sheet below iOS 26, and
+        // any sheet when the iPad app runs on a Mac (macOS 26 included),
         // presents through the alert presentation controller, which raises
         // NSInternalInconsistencyException on any delegate assignment. That
         // holds in a regular-width landscape window too, so the gate is the
-        // controller's type, not the size class. Nothing is lost there: an
-        // outside tap runs the cancel handler, and without a cancel action it
-        // does nothing.
-        if #available(iOS 26.0, *) {
-            alert.presentationController?.delegate = self
-        } else if alert.presentationController is UIPopoverPresentationController {
+        // controller's type, not the OS version or the size class. Nothing is
+        // lost there: an outside tap runs the cancel handler, and without a
+        // cancel action it does nothing.
+        if alert.presentationController is UIPopoverPresentationController {
             alert.presentationController?.delegate = self
         }
 
